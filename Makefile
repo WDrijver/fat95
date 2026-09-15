@@ -136,10 +136,21 @@ else
   DEFINITIONS = -quiet
 endif
 
+# Define ApolloCrossDev Compiler
+PREFIX 	= $(HOME)/ApolloCrossDev/Compilers/GCC-6.50-Stable
+
 # Build tools
-VASM_HOME ?= /opt/vasm
+VASM_HOME ?= $(PREFIX)
 VASM = $(VASM_HOME)/bin/vasmm68k_mot
-EXPECTED_VASM_VERSION = 2.0e
+EXPECTED_VASM_VERSION = 2.0f
+
+# version-readme needs GNU sed's `0,/regex/` range addressing. macOS ships
+# BSD sed under that name, so prefer Homebrew's gsed when present.
+SED = $(shell command -v gsed 2>/dev/null || echo sed)
+
+# Portable file size in bytes: GNU stat uses -c%s, BSD (macOS) stat uses
+# -f%z. Try GNU syntax first (its stderr silenced) and fall back to BSD.
+SIZE_OF = stat -c%s $(1) 2>/dev/null || stat -f%z $(1) 2>/dev/null
 
 # Flags
 # VASMFLAGS is the base set shared by both CPU tiers; per-tier CPU flag
@@ -273,7 +284,7 @@ ptable-sync:
 # version-readme reads the ptable stamps for the PLIB/LSPTRES component versions,
 # so the bundle (which builds them) must run first.
 version-readme: ptable-bundle
-	$(Q)sed -i '0,/^## [0-9]\{8\}[^[:space:]]*/s/^## [0-9]\{8\}[^[:space:]]*/## $(VERSION)/' docs/changes.md
+	$(Q)$(SED) -i '0,/^## [0-9]\{8\}[^[:space:]]*/s/^## [0-9]\{8\}[^[:space:]]*/## $(VERSION)/' docs/changes.md
 	$(Q)block="_Components in this release_:\n\n$$(sh tools/components.sh md $(COMPONENT_ARGS))"; \
 	awk -v block="$$block" ' \
 	    /<!-- COMPONENTS:BEGIN -->/{print; print block; in_block=1; next} \
@@ -341,58 +352,58 @@ $(TARGET_080): $(SOURCE) $(VERSION_FAT95_INC)
 	$(Q)mkdir -p $(OUTDIR_080)
 	$(Q)echo "  VASM    $@ [68080]"
 	$(Q)$(VASM) $(VASMFLAGS) $(VASMCPU_080) -o $@ $<
-	$(Q)echo "          $$(stat -c%s $@) bytes, md5:$$(md5sum $@ | cut -c1-8)"
+	$(Q)echo "          $$($(call SIZE_OF,$@)) bytes, md5:$$(md5sum $@ | cut -c1-8)"
 
 # Build fat95 handler, 68020+ tier
 $(TARGET_020): $(SOURCE) $(VERSION_FAT95_INC)
 	$(Q)mkdir -p $(OUTDIR_020)
 	$(Q)echo "  VASM    $@ [68020+]"
 	$(Q)$(VASM) $(VASMFLAGS) $(VASMCPU_020) -o $@ $<
-	$(Q)echo "          $$(stat -c%s $@) bytes, md5:$$(md5sum $@ | cut -c1-8)"
+	$(Q)echo "          $$($(call SIZE_OF,$@)) bytes, md5:$$(md5sum $@ | cut -c1-8)"
 
 # Build fat95 handler, 68000 tier
 $(TARGET_000): $(SOURCE) $(VERSION_FAT95_INC)
 	$(Q)mkdir -p $(OUTDIR_000)
 	$(Q)echo "  VASM    $@ [68000]"
 	$(Q)$(VASM) $(VASMFLAGS) $(VASMCPU_000) -o $@ $<
-	$(Q)echo "          $$(stat -c%s $@) bytes, md5:$$(md5sum $@ | cut -c1-8)"
+	$(Q)echo "          $$($(call SIZE_OF,$@)) bytes, md5:$$(md5sum $@ | cut -c1-8)"
 
 # Build tools (single tier: 68000)
 $(TARGET_INSTALL95): $(SOURCE_INSTALL95) $(VERSION_INSTALL95_INC)
 	$(Q)mkdir -p $(OUTDIR)
 	$(Q)echo "  VASM    $@"
 	$(Q)$(VASM) $(VASMFLAGS) $(VASMCPU_000) -o $@ $<
-	$(Q)echo "          $$(stat -c%s $@) bytes, md5:$$(md5sum $@ | cut -c1-8)"
+	$(Q)echo "          $$($(call SIZE_OF,$@)) bytes, md5:$$(md5sum $@ | cut -c1-8)"
 
 $(TARGET_DD): $(SOURCE_DD) $(VERSION_DD_INC)
 	$(Q)mkdir -p c
 	$(Q)echo "  VASM    $@"
 	$(Q)$(VASM) $(VASMFLAGS) $(VASMCPU_000) -o $@ $<
-	$(Q)echo "          $$(stat -c%s $@) bytes, md5:$$(md5sum $@ | cut -c1-8)"
+	$(Q)echo "          $$($(call SIZE_OF,$@)) bytes, md5:$$(md5sum $@ | cut -c1-8)"
 
 $(TARGET_DEBUG95): $(SOURCE_DEBUG95) $(VERSION_DEBUG95_INC)
 	$(Q)mkdir -p c
 	$(Q)echo "  VASM    $@"
 	$(Q)$(VASM) $(VASMFLAGS) $(VASMCPU_000) -o $@ $<
-	$(Q)echo "          $$(stat -c%s $@) bytes, md5:$$(md5sum $@ | cut -c1-8)"
+	$(Q)echo "          $$($(call SIZE_OF,$@)) bytes, md5:$$(md5sum $@ | cut -c1-8)"
 
 $(TARGET_SETFILESIZE): $(SOURCE_SETFILESIZE) $(VERSION_SETFILESIZE_INC)
 	$(Q)mkdir -p c
 	$(Q)echo "  VASM    $@"
 	$(Q)$(VASM) $(VASMFLAGS) $(VASMCPU_000) -o $@ $<
-	$(Q)echo "          $$(stat -c%s $@) bytes, md5:$$(md5sum $@ | cut -c1-8)"
+	$(Q)echo "          $$($(call SIZE_OF,$@)) bytes, md5:$$(md5sum $@ | cut -c1-8)"
 
 $(TARGET_BOOT95): $(SOURCE_BOOT95) $(VERSION_BOOT95_INC)
 	$(Q)mkdir -p c
 	$(Q)echo "  VASM    $@"
 	$(Q)$(VASM) $(VASMFLAGS) $(VASMCPU_000) -o $@ $<
-	$(Q)echo "          $$(stat -c%s $@) bytes, md5:$$(md5sum $@ | cut -c1-8)"
+	$(Q)echo "          $$($(call SIZE_OF,$@)) bytes, md5:$$(md5sum $@ | cut -c1-8)"
 
 $(TARGET_LSFSRES): $(SOURCE_LSFSRES) $(VERSION_LSFSRES_INC)
 	$(Q)mkdir -p c
 	$(Q)echo "  VASM    $@"
 	$(Q)$(VASM) $(VASMFLAGS) $(VASMCPU_000) -o $@ $<
-	$(Q)echo "          $$(stat -c%s $@) bytes, md5:$$(md5sum $@ | cut -c1-8)"
+	$(Q)echo "          $$($(call SIZE_OF,$@)) bytes, md5:$$(md5sum $@ | cut -c1-8)"
 
 # Convenience phonies per tier
 fat95: check-vasm $(DRIVER_TARGETS)
@@ -426,7 +437,7 @@ $(README_NAME): $(README_TEMPLATE) $(TOOLS_TARGETS)
 		tool_version=$$(echo "$$tool_info" | cut -d: -f3); \
 		tool_date=$$(echo "$$tool_info" | cut -d: -f4); \
 		if [ -f "$$tool_target" ]; then \
-			tool_size=$$(stat -c%s "$$tool_target" 2>/dev/null || echo 0); \
+			tool_size=$$($(call SIZE_OF,"$$tool_target") || echo 0); \
 			tool_md5=$$(md5sum "$$tool_target" 2>/dev/null | cut -d' ' -f1 || echo "N/A"); \
 			tool_sha256=$$(sha256sum "$$tool_target" 2>/dev/null | cut -d' ' -f1 || echo "N/A"); \
 			tool_checksums="$$tool_checksums$$tool_name $$tool_version ($$tool_date) ($$tool_size bytes):\n  MD5:    $$tool_md5\n  SHA256: $$tool_sha256\n\n"; \
@@ -509,9 +520,9 @@ clean:
 	rm -f $(DRIVER_TARGETS) $(TARGET_INSTALL95) $(TARGET_DD) $(TARGET_DEBUG95) $(TARGET_SETFILESIZE) $(TARGET_BOOT95) $(TARGET_LSFSRES)
 	rm -f $(VERSION_FAT95_INC) $(VERSION_INSTALL95_INC) $(VERSION_DD_INC) $(VERSION_DEBUG95_INC) $(VERSION_SETFILESIZE_INC) $(VERSION_BOOT95_INC) $(VERSION_LSFSRES_INC) $(VERSION_STAMP)
 	rm -rf dist/libs dist/c/lsptres $(GUIDE_LSPTRES)
-	$(Q)[ ! -d $(OUTDIR_080) ] || rmdir --ignore-fail-on-non-empty $(OUTDIR_080)
-	$(Q)[ ! -d $(OUTDIR_020) ] || rmdir --ignore-fail-on-non-empty $(OUTDIR_020)
-	$(Q)[ ! -d $(OUTDIR_000) ] || rmdir --ignore-fail-on-non-empty $(OUTDIR_000)
+	$(Q)[ ! -d $(OUTDIR_080) ] || rmdir $(OUTDIR_080) 2>/dev/null || true
+	$(Q)[ ! -d $(OUTDIR_020) ] || rmdir $(OUTDIR_020) 2>/dev/null || true
+	$(Q)[ ! -d $(OUTDIR_000) ] || rmdir $(OUTDIR_000) 2>/dev/null || true
 
 # Clean everything including release files
 distclean: clean
