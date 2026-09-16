@@ -225,6 +225,16 @@ RT_Sizeof	= 26
 
 RTC_MATCHWORD	= $4afc
 
+; exec initializes all ROM resident modules in one pass, strictly in
+; decreasing RT_Priority order, before the (lowest-priority) strap module
+; runs. When fat95 is baked into a Kickstart ROM alongside a storage
+; device driver that itself registers boot nodes at ROM-init time (e.g.
+; sagasd.device, priority 5 as of this writing), that driver's DosType
+; lookup in filesystem.resource only sees fat95's entries if fat95's own
+; InitCode already ran - i.e. only if RT_RESIDENT_PRI is higher than the
+; device driver's priority. Keep this above every such driver's priority.
+RT_RESIDENT_PRI	= 10
+
 ;--- from utility.library ----------------------------------
 
 ;struct Hook
@@ -1030,7 +1040,7 @@ s_resident:
 	dc.l	CodeEnd
 	; RT_FLAGS=RTF_COLDSTART so exec's InitResidentLists invokes
 	; InitCode when fat95 is baked into a Kickstart ROM.
-	dc.b	1, FILE_VERSION, 0, 0
+	dc.b	1, FILE_VERSION, 0, RT_RESIDENT_PRI
 	dc.l	NodeName
 	dc.l	IDStr+6			;skip "$VER: " prefix so RT_IdString
 	dc.l	InitCode
